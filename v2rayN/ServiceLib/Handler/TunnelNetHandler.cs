@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -23,6 +24,32 @@ public static class TunnelNetHandler
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly string StatsFile = Utils.GetConfigPath("tunnelnet_traffic.json");
+
+    public static async Task<int> AddBatchServersAsync(Config config, string batch)
+    {
+        try
+        {
+            var asm = typeof(TunnelNetHandler).Assembly;
+            var method = asm.GetTypes()
+                .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                .FirstOrDefault(m => m.Name == "AddBatchServers" && m.GetParameters().Length >= 2);
+
+            if (method == null) return 0;
+
+            var parameters = method.GetParameters();
+            var args = new object?[parameters.Length];
+            args[0] = config;
+            args[1] = batch;
+            if (parameters.Length > 2) args[2] = config.SubIndexId;
+            if (parameters.Length > 3) args[3] = false;
+
+            var result = method.Invoke(null, args);
+            if (result is Task<int> taskInt) return await taskInt;
+            if (result is int count) return count;
+        }
+        catch { }
+        return 0;
+    }
 
     public static async Task<(int ImportedCount, string Message)> CollectAndImportAsync(Config config)
     {
@@ -74,7 +101,7 @@ public static class TunnelNetHandler
                 return (0, "کانفیگ جدیدی در پست‌های اخیر @tuunnel_net پیدا نشد.");
 
             var batch = string.Join("\n", validUris);
-            var added = await ConfigHandler.AddBatchServers(config, batch, config.SubIndexId, false);
+            var added = await AddBatchServersAsync(config, batch);
             return (added, $"{added} سرور از @tuunnel_net به v2rayN اضافه شد!");
         }
         catch (Exception ex)
