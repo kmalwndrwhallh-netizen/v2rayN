@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ServiceLib.Enums;
 using ServiceLib.Handler;
+using ServiceLib.Handler.SysProxy;
 using ServiceLib.Manager;
 
 namespace v2rayN.Desktop.Views;
@@ -121,11 +122,9 @@ public partial class TunnelNetDashboardView : UserControl
             return;
         }
 
-        var added = await ConfigHandler.AddBatchServers(
+        var added = await TunnelNetHandler.AddBatchServersAsync(
             AppManager.Instance.Config,
-            string.Join("\n", convertedList),
-            AppManager.Instance.Config.SubIndexId,
-            false);
+            string.Join("\n", convertedList));
 
         ActionLogText.Text = added > 0
             ? $"{added} کانفیگ با موفقیت به هسته v2rayN اضافه شد!"
