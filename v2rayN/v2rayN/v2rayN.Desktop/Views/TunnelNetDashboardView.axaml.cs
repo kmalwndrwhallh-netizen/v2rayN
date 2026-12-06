@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -6,7 +8,7 @@ using Avalonia.Threading;
 using ServiceLib.Enums;
 using ServiceLib.Handler;
 using ServiceLib.Handler.SysProxy;
-using ServiceLib.Manager;
+using ServiceLib.Models;
 
 namespace v2rayN.Desktop.Views;
 
@@ -33,9 +35,30 @@ public partial class TunnelNetDashboardView : UserControl
         _timer.Start();
     }
 
+    private static Config? GetConfig()
+    {
+        var asm = typeof(TunnelNetHandler).Assembly;
+        foreach (var typeName in new[] { "AppHandler", "AppManager", "LazyConfig" })
+        {
+            var type = asm.GetTypes().FirstOrDefault(t => t.Name == typeName);
+            if (type == null) continue;
+            var instance = type.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+            if (instance == null) continue;
+            var cfg = type.GetProperty("Config", BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance) as Config;
+            if (cfg != null) return cfg;
+        }
+        return null;
+    }
+
     private async void OnPowerClick(object? sender, RoutedEventArgs e)
     {
-        var config = AppManager.Instance.Config;
+        var config = GetConfig();
+        if (config == null)
+        {
+            ActionLogText.Text = "خطا در دسترسی به تنظیمات هسته v2rayN.";
+            return;
+        }
+
         if (!_isConnected)
         {
             config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedChange;
@@ -79,10 +102,17 @@ public partial class TunnelNetDashboardView : UserControl
 
     private async void OnCollectClick(object? sender, RoutedEventArgs e)
     {
+        var config = GetConfig();
+        if (config == null)
+        {
+            ActionLogText.Text = "خطا در دسترسی به تنظیمات هسته v2rayN.";
+            return;
+        }
+
         CollectBtn.IsEnabled = false;
         ActionLogText.Text = "در حال شکار کانفیگ از @tuunnel_net ...";
 
-        var (count, msg) = await TunnelNetHandler.CollectAndImportAsync(AppManager.Instance.Config);
+        var (count, msg) = await TunnelNetHandler.CollectAndImportAsync(config);
         ActionLogText.Text = msg;
 
         if (count > 0)
@@ -93,6 +123,13 @@ public partial class TunnelNetDashboardView : UserControl
 
     private async void OnImportNpvClick(object? sender, RoutedEventArgs e)
     {
+        var config = GetConfig();
+        if (config == null)
+        {
+            ActionLogText.Text = "خطا در دسترسی به تنظیمات هسته v2rayN.";
+            return;
+        }
+
         var topLevel = TopLevel.GetTopLevel(this);
         var text = await (topLevel?.Clipboard?.GetTextAsync() ?? Task.FromResult<string?>(null));
         if (string.IsNullOrWhiteSpace(text))
@@ -101,7 +138,7 @@ public partial class TunnelNetDashboardView : UserControl
             return;
         }
 
-        var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        var lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         var convertedList = new List<string>();
         foreach (var line in lines)
         {
@@ -123,7 +160,7 @@ public partial class TunnelNetDashboardView : UserControl
         }
 
         var added = await TunnelNetHandler.AddBatchServersAsync(
-            AppManager.Instance.Config,
+            config,
             string.Join("\n", convertedList));
 
         ActionLogText.Text = added > 0
