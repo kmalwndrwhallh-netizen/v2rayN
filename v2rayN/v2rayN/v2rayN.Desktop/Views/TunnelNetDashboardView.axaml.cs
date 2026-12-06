@@ -131,7 +131,17 @@ public partial class TunnelNetDashboardView : UserControl
         }
 
         var topLevel = TopLevel.GetTopLevel(this);
-        var text = await (topLevel?.Clipboard?.GetTextAsync() ?? Task.FromResult<string?>(null));
+       string? text = null;
+        var cb = topLevel?.Clipboard;
+        if (cb != null)
+        {
+            var m = cb.GetType().GetMethod("GetTextAsync") ?? cb.GetType().GetMethod("TryGetTextAsync")
+                ?? typeof(TopLevel).GetProperty("Clipboard")?.PropertyType.Assembly.GetTypes()
+                    .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                    .FirstOrDefault(x => (x.Name == "TryGetTextAsync" || x.Name == "GetTextAsync") && x.GetParameters().Length == 1);
+            if (m != null && m.Invoke(m.IsStatic ? null : cb, m.IsStatic ? new object[] { cb } : null) is Task<string?> t)
+                text = await t;
+        }
         if (string.IsNullOrWhiteSpace(text))
         {
             ActionLogText.Text = "کلیپ‌بورد خالی است.";
