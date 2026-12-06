@@ -15,7 +15,7 @@ jobs:
       - name: Fix misplaced TunnelNet files
         shell: pwsh
         run: |
-          if (Test-Path "v2rayN/v2rayN/ServiceLib/Handler/TunnelNetHandler.cs") {
+          if ((Test-Path "v2rayN/v2rayN/ServiceLib/Handler/TunnelNetHandler.cs") -and -not (Test-Path "v2rayN/ServiceLib/Handler/TunnelNetHandler.cs")) {
             Move-Item -Force "v2rayN/v2rayN/ServiceLib/Handler/TunnelNetHandler.cs" "v2rayN/ServiceLib/Handler/TunnelNetHandler.cs"
           }
           if (Test-Path "v2rayN/v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml") {
