@@ -1,0 +1,58 @@
+name: Build Tunnel Net Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Fix misplaced TunnelNet files
+        shell: pwsh
+        run: |
+          if (Test-Path "v2rayN/v2rayN/ServiceLib/Handler/TunnelNetHandler.cs") {
+            Move-Item -Force "v2rayN/v2rayN/ServiceLib/Handler/TunnelNetHandler.cs" "v2rayN/ServiceLib/Handler/TunnelNetHandler.cs"
+          }
+          if (Test-Path "v2rayN/v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml") {
+            Move-Item -Force "v2rayN/v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml" "v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml"
+          }
+          if (Test-Path "v2rayN/v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml.cs") {
+            Move-Item -Force "v2rayN/v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml.cs" "v2rayN/v2rayN.Desktop/Views/TunnelNetDashboardView.axaml.cs"
+          }
+          if (Test-Path "v2rayN/v2rayN") {
+            Remove-Item -Recurse -Force "v2rayN/v2rayN"
+          }
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Publish TunnelNet (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish ./v2rayN/v2rayN.Desktop/v2rayN.Desktop.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -o publish/TunnelNet
+
+      - name: Bundle Xray & sing-box Cores
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "publish/TunnelNet/bin/xray","publish/TunnelNet/bin/sing_box" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-64.zip" -OutFile "xray.zip"
+          Expand-Archive -Path "xray.zip" -DestinationPath "publish/TunnelNet/bin/xray" -Force
+          Invoke-WebRequest -Uri "https://github.com/2dust/v2rayN-core-bin/raw/refs/heads/master/v2rayN-windows-64/bin/sing_box/sing-box.exe" -OutFile "publish/TunnelNet/bin/sing_box/sing-box.exe"
+
+      - name: Upload TunnelNet Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: TunnelNet-Windows-x64
+          path: publish/TunnelNet
